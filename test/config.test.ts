@@ -111,6 +111,22 @@ describe('Configuration Parsing', () => {
 			expect(xhigh.effort).toBe('xhigh');
 		});
 
+		it('should allow none and xhigh for gpt-5.4-mini', () => {
+			const none = getReasoningConfig('gpt-5.4-mini', {
+				reasoningEffort: 'none',
+			});
+			const xhigh = getReasoningConfig('gpt-5.4-mini', {
+				reasoningEffort: 'xhigh',
+			});
+			const medium = getReasoningConfig('gpt-5.4-mini', {
+				reasoningEffort: 'medium',
+			});
+
+			expect(none.effort).toBe('none');
+			expect(xhigh.effort).toBe('xhigh');
+			expect(medium.effort).toBe('medium');
+		});
+
 		it('should allow xhigh and clamp none for gpt-5.3-codex', () => {
 			const none = getReasoningConfig('gpt-5.3-codex', {
 				reasoningEffort: 'none',

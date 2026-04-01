@@ -8,8 +8,8 @@ This directory contains the official opencode configuration files for the OpenAI
 
 | File | OpenCode Version | Description |
 |------|------------------|-------------|
-| [`opencode-modern.json`](./opencode-modern.json) | **v1.0.210+ (Jan 2026+)** | Compact config using variants system - 8 models with built-in reasoning level variants |
-| [`opencode-legacy.json`](./opencode-legacy.json) | **v1.0.209 and below** | Extended config with separate model entries for each reasoning level - 29+ individual model definitions |
+| [`opencode-modern.json`](./opencode-modern.json) | **v1.0.210+ (Jan 2026+)** | Compact config using variants system - 9 models with built-in reasoning level variants |
+| [`opencode-legacy.json`](./opencode-legacy.json) | **v1.0.209 and below** | Extended config with separate model entries for each reasoning level - 34+ individual model definitions |
 
 ### Which one should I use?
 
@@ -31,11 +31,11 @@ OpenCode v1.0.210+ introduced a **variants system** that allows defining reasoni
 
 | Config File | Model Families | Reasoning Variants | Total Models |
 |------------|----------------|-------------------|--------------|
-| `opencode-modern.json` | 8 | Built-in variants (low/medium/high/xhigh) | 8 base models with 31 total variants |
-| `opencode-legacy.json` | 8 | Separate model entries | 29 individual model definitions |
+| `opencode-modern.json` | 9 | Built-in variants (low/medium/high/xhigh) | 9 base models with 36 total variants |
+| `opencode-legacy.json` | 9 | Separate model entries | 34 individual model definitions |
 
 Both configs provide:
-- ✅ All supported GPT 5.4/5.3/5.2/5.1 variants: gpt-5.4, gpt-5.3-codex, gpt-5.2, gpt-5.2-codex, gpt-5.1, gpt-5.1-codex, gpt-5.1-codex-max, gpt-5.1-codex-mini
+- ✅ All supported GPT 5.4/5.3/5.2/5.1 variants: gpt-5.4, gpt-5.4-mini, gpt-5.3-codex, gpt-5.2, gpt-5.2-codex, gpt-5.1, gpt-5.1-codex, gpt-5.1-codex-max, gpt-5.1-codex-mini
 - ✅ Proper reasoning effort settings for each variant (including `xhigh` for Codex Max/5.2)
 - ✅ Context limits (272k context / 128k output for all Codex families)
 - ✅ Required options: `store: false`, `include: ["reasoning.encrypted_content"]`
@@ -85,6 +85,7 @@ Both configs provide:
 Both configs provide access to the same model families:
 
 - **gpt-5.4** (none/low/medium/high/xhigh) - Latest frontier coding model with full reasoning support
+- **gpt-5.4-mini** (none/low/medium/high/xhigh) - Lightweight GPT 5.4 tier with full reasoning support
 - **gpt-5.3-codex** (low/medium/high/xhigh) - Frontier Codex model with xhigh reasoning support
 - **gpt-5.2** (none/low/medium/high/xhigh) - GPT 5.2 model with full reasoning support
 - **gpt-5.2-codex** (low/medium/high/xhigh) - GPT 5.2 Codex presets

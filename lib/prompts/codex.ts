@@ -50,6 +50,7 @@ const CACHE_FILES: Record<ModelFamily, string> = {
 
 const MODEL_CACHE_FILES: Record<string, string> = {
 	"gpt-5.4": "gpt-5.4-instructions.md",
+	"gpt-5.4-mini": "gpt-5.4-mini-instructions.md",
 	"gpt-5.3-codex": "gpt-5.3-codex-instructions.md",
 };
 
@@ -67,6 +68,12 @@ interface CodexModelsManifest {
 function getModelInstructionsSlug(normalizedModel: string): string | null {
 	if (normalizedModel.includes("gpt-5.3-codex") || normalizedModel.includes("gpt 5.3 codex")) {
 		return "gpt-5.3-codex";
+	}
+	if (
+		normalizedModel.includes("gpt-5.4-mini") ||
+		normalizedModel.includes("gpt 5.4 mini")
+	) {
+		return "gpt-5.4-mini";
 	}
 	if (normalizedModel.includes("gpt-5.4") || normalizedModel.includes("gpt 5.4")) {
 		return "gpt-5.4";

@@ -55,12 +55,20 @@ export function normalizeModel(model: string | undefined): string {
 		return "gpt-5.3-codex";
 	}
 
-	// 2. GPT-5.4 (general purpose)
+	// 2. GPT-5.4 Mini
+	if (
+		normalized.includes("gpt-5.4-mini") ||
+		normalized.includes("gpt 5.4 mini")
+	) {
+		return "gpt-5.4-mini";
+	}
+
+	// 3. GPT-5.4 (general purpose)
 	if (normalized.includes("gpt-5.4") || normalized.includes("gpt 5.4")) {
 		return "gpt-5.4";
 	}
 
-	// 3. GPT-5.2 Codex
+	// 4. GPT-5.2 Codex
 	if (
 		normalized.includes("gpt-5.2-codex") ||
 		normalized.includes("gpt 5.2 codex")
@@ -68,7 +76,7 @@ export function normalizeModel(model: string | undefined): string {
 		return "gpt-5.2-codex";
 	}
 
-	// 4. GPT-5.2 (general purpose)
+	// 5. GPT-5.2 (general purpose)
 	if (normalized.includes("gpt-5.2") || normalized.includes("gpt 5.2")) {
 		return "gpt-5.2";
 	}
@@ -212,8 +220,13 @@ export function getReasoningConfig(
 		normalizedName.includes("gpt-5.3-codex") ||
 		normalizedName.includes("gpt 5.3 codex");
 
+	const isGpt54Mini =
+		normalizedName.includes("gpt-5.4-mini") ||
+		normalizedName.includes("gpt 5.4 mini");
+
 	const isGpt54General =
 		(normalizedName.includes("gpt-5.4") || normalizedName.includes("gpt 5.4")) &&
+		!isGpt54Mini &&
 		!isGpt53Codex;
 
 	// GPT-5.2 Codex is the newest codex model (supports xhigh, but not "none")
@@ -248,7 +261,12 @@ export function getReasoningConfig(
 
 	// GPT 5.2, GPT 5.2 Codex, and Codex Max support xhigh reasoning
 	const supportsXhigh =
-		isGpt54General || isGpt53Codex || isGpt52General || isGpt52Codex || isCodexMax;
+		isGpt54Mini ||
+		isGpt54General ||
+		isGpt53Codex ||
+		isGpt52General ||
+		isGpt52Codex ||
+		isCodexMax;
 
 	// GPT 5.1 general and GPT 5.2 general support "none" reasoning per:
 	// - OpenAI API docs: "gpt-5.1 defaults to none, supports: none, low, medium, high"
@@ -256,7 +274,7 @@ export function getReasoningConfig(
 	// - Codex CLI: docs/config.md lists "none" as valid for model_reasoning_effort
 	// - gpt-5.2 (being newer) also supports: none, low, medium, high, xhigh
 	// - Codex models (including GPT-5.2 Codex) do NOT support "none"
-	const supportsNone = isGpt54General || isGpt52General || isGpt51General;
+	const supportsNone = isGpt54Mini || isGpt54General || isGpt52General || isGpt51General;
 
 	// Default based on model type (Codex CLI defaults)
 	// Note: OpenAI docs say gpt-5.1 defaults to "none", but we default to "medium"

@@ -52,6 +52,12 @@ describe('Request Transformer Module', () => {
 				expect(normalizeModel('openai/gpt-5.3-codex-xhigh')).toBe('gpt-5.3-codex');
 			});
 
+			it('should normalize gpt-5.4-mini presets', async () => {
+				expect(normalizeModel('gpt-5.4-mini')).toBe('gpt-5.4-mini');
+				expect(normalizeModel('gpt-5.4-mini-high')).toBe('gpt-5.4-mini');
+				expect(normalizeModel('openai/gpt-5.4-mini-medium')).toBe('gpt-5.4-mini');
+			});
+
 			it('should normalize gpt-5.4 presets', async () => {
 				expect(normalizeModel('gpt-5.4')).toBe('gpt-5.4');
 				expect(normalizeModel('gpt-5.4-high')).toBe('gpt-5.4');

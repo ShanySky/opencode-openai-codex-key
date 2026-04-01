@@ -88,6 +88,10 @@ describe("Codex Module", () => {
 		});
 
 		describe("GPT-5.2 general family", () => {
+			it("should route gpt-5.4-mini to gpt-5.2 family", () => {
+				expect(getModelFamily("gpt-5.4-mini")).toBe("gpt-5.2");
+			});
+
 			it("should route gpt-5.4 to gpt-5.2 family", () => {
 				expect(getModelFamily("gpt-5.4")).toBe("gpt-5.2");
 			});
@@ -128,6 +132,18 @@ describe("Codex Module", () => {
 			});
 
 			expect(extractBaseInstructions(payload, "gpt-5.4")).toBe("gpt-5.4 prompt");
+		});
+
+		it("should extract gpt-5.4-mini base instructions from models payload", () => {
+			const payload = JSON.stringify({
+				models: [
+					{ slug: "gpt-5.4-mini", base_instructions: "gpt-5.4-mini prompt" },
+				],
+			});
+
+			expect(extractBaseInstructions(payload, "gpt-5.4-mini-high")).toBe(
+				"gpt-5.4-mini prompt",
+			);
 		});
 
 		it("should extract gpt-5.3-codex base instructions for variant names", () => {
