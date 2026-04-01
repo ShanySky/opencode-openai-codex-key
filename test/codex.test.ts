@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { extractBaseInstructions, getModelFamily } from "../lib/prompts/codex.js";
+import {
+	extractBaseInstructions,
+	getBundledInstructions,
+	getModelFamily,
+} from "../lib/prompts/codex.js";
 
 describe("Codex Module", () => {
 	describe("getModelFamily", () => {
@@ -163,6 +167,16 @@ describe("Codex Module", () => {
 
 			expect(extractBaseInstructions(payload, "gpt-5.4")).toBeNull();
 			expect(extractBaseInstructions("{}", "gpt-5.4")).toBeNull();
+		});
+	});
+
+	describe("getBundledInstructions", () => {
+		it("should provide non-empty fallback instructions for every prompt family", () => {
+			expect(getBundledInstructions("gpt-5.2-codex")).toContain("GPT-5.2 Codex");
+			expect(getBundledInstructions("codex-max")).toContain("Codex Max");
+			expect(getBundledInstructions("codex")).toContain("Codex prompt family");
+			expect(getBundledInstructions("gpt-5.2")).toContain("GPT-5.2 prompt family");
+			expect(getBundledInstructions("gpt-5.1")).toContain("GPT-5.1 prompt family");
 		});
 	});
 });

@@ -48,6 +48,39 @@ const CACHE_FILES: Record<ModelFamily, string> = {
 	"gpt-5.1": "gpt-5.1-instructions.md",
 };
 
+const BUNDLED_INSTRUCTIONS: Record<ModelFamily, string> = {
+	"gpt-5.2-codex": `You are Codex, OpenAI's coding assistant.
+
+You are running in a terminal-based coding environment. Be precise, safe, and helpful.
+Focus on code changes, debugging, and verification. Prefer small, targeted edits that match the existing codebase.
+When tool output is available, rely on it instead of guessing.
+This bundled fallback corresponds to the GPT-5.2 Codex prompt family.`,
+	"codex-max": `You are Codex, OpenAI's coding assistant.
+
+You are running in a terminal-based coding environment. Be precise, safe, and helpful.
+Focus on code changes, debugging, and verification. Prefer small, targeted edits that match the existing codebase.
+When tool output is available, rely on it instead of guessing.
+This bundled fallback corresponds to the Codex Max prompt family.`,
+	codex: `You are Codex, OpenAI's coding assistant.
+
+You are running in a terminal-based coding environment. Be precise, safe, and helpful.
+Focus on code changes, debugging, and verification. Prefer small, targeted edits that match the existing codebase.
+When tool output is available, rely on it instead of guessing.
+This bundled fallback corresponds to the Codex prompt family.`,
+	"gpt-5.2": `You are Codex, OpenAI's coding assistant.
+
+You are running in a terminal-based coding environment. Be precise, safe, and helpful.
+Focus on code changes, debugging, and verification. Prefer small, targeted edits that match the existing codebase.
+When tool output is available, rely on it instead of guessing.
+This bundled fallback corresponds to the GPT-5.2 prompt family.`,
+	"gpt-5.1": `You are Codex, OpenAI's coding assistant.
+
+You are running in a terminal-based coding environment. Be precise, safe, and helpful.
+Focus on code changes, debugging, and verification. Prefer small, targeted edits that match the existing codebase.
+When tool output is available, rely on it instead of guessing.
+This bundled fallback corresponds to the GPT-5.1 prompt family.`,
+};
+
 const MODEL_CACHE_FILES: Record<string, string> = {
 	"gpt-5.4": "gpt-5.4-instructions.md",
 	"gpt-5.4-mini": "gpt-5.4-mini-instructions.md",
@@ -138,6 +171,10 @@ export function getModelFamily(normalizedModel: string): ModelFamily {
 		return "gpt-5.2";
 	}
 	return "gpt-5.1";
+}
+
+export function getBundledInstructions(modelFamily: ModelFamily): string {
+	return BUNDLED_INSTRUCTIONS[modelFamily];
 }
 
 function getInstructionCacheFile(normalizedModel: string, modelFamily: ModelFamily): string {
@@ -352,11 +389,12 @@ export async function getCodexInstructions(
 			return readFileSync(cacheFile, "utf8");
 		}
 
-		// Fall back to bundled version (use codex-instructions.md as default)
+		// Fall back to bundled in-code instructions so published packages do not
+		// depend on extra markdown assets being copied alongside compiled output.
 		console.error(
 			`[openai-codex-plugin] Falling back to bundled instructions for ${modelFamily}`,
 		);
-		return readFileSync(join(__dirname, "codex-instructions.md"), "utf8");
+		return getBundledInstructions(modelFamily);
 	}
 }
 
