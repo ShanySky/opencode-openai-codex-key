@@ -45,7 +45,19 @@ describe('Request Transformer Module', () => {
 		});
 
 		// Codex CLI preset name tests - legacy gpt-5 models now map to gpt-5.1
-		describe('Codex CLI preset names', () => {
+			describe('Codex CLI preset names', () => {
+			it('should normalize gpt-5.3-codex presets', async () => {
+				expect(normalizeModel('gpt-5.3-codex')).toBe('gpt-5.3-codex');
+				expect(normalizeModel('gpt-5.3-codex-high')).toBe('gpt-5.3-codex');
+				expect(normalizeModel('openai/gpt-5.3-codex-xhigh')).toBe('gpt-5.3-codex');
+			});
+
+			it('should normalize gpt-5.4 presets', async () => {
+				expect(normalizeModel('gpt-5.4')).toBe('gpt-5.4');
+				expect(normalizeModel('gpt-5.4-high')).toBe('gpt-5.4');
+				expect(normalizeModel('openai/gpt-5.4-xhigh')).toBe('gpt-5.4');
+			});
+
 			it('should normalize all gpt-5-codex presets to gpt-5.1-codex', async () => {
 				expect(normalizeModel('gpt-5-codex-low')).toBe('gpt-5.1-codex');
 				expect(normalizeModel('gpt-5-codex-medium')).toBe('gpt-5.1-codex');
@@ -475,8 +487,8 @@ describe('Request Transformer Module', () => {
 		});
 	});
 
-	describe('filterOpenCodeSystemPrompts', () => {
-		it('should filter out OpenCode system prompts', async () => {
+		describe('filterOpenCodeSystemPrompts', () => {
+			it('should filter out OpenCode system prompts', async () => {
 			const input: InputItem[] = [
 				{
 					type: 'message',
@@ -576,10 +588,14 @@ describe('Request Transformer Module', () => {
 			expect(result![1].role).toBe('user');
 		});
 
-		it('should return undefined for undefined input', async () => {
-			expect(await filterOpenCodeSystemPrompts(undefined)).toBeUndefined();
+			it('should return undefined for undefined input', async () => {
+				expect(await filterOpenCodeSystemPrompts(undefined)).toBeUndefined();
+			});
+
+			it('should return empty array without fetching remote prompt', async () => {
+				expect(await filterOpenCodeSystemPrompts([])).toEqual([]);
+			});
 		});
-	});
 
 	describe('addCodexBridgeMessage', () => {
 		it('should prepend bridge message when tools present', async () => {
@@ -615,7 +631,6 @@ describe('Request Transformer Module', () => {
 					model: 'gpt-5-codex',
 					input: [],
 					// Host-provided key (OpenCode session id)
-					// @ts-expect-error extra field allowed
 					prompt_cache_key: 'ses_host_key_123',
 				};
 				const result: any = await transformRequestBody(body, codexInstructions);

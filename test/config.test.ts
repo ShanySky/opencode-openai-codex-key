@@ -99,6 +99,30 @@ describe('Configuration Parsing', () => {
 			expect(highReasoning.summary).toBe('auto');
 		});
 
+		it('should allow none and xhigh for gpt-5.4', () => {
+			const none = getReasoningConfig('gpt-5.4', {
+				reasoningEffort: 'none',
+			});
+			const xhigh = getReasoningConfig('gpt-5.4', {
+				reasoningEffort: 'xhigh',
+			});
+
+			expect(none.effort).toBe('none');
+			expect(xhigh.effort).toBe('xhigh');
+		});
+
+		it('should allow xhigh and clamp none for gpt-5.3-codex', () => {
+			const none = getReasoningConfig('gpt-5.3-codex', {
+				reasoningEffort: 'none',
+			});
+			const xhigh = getReasoningConfig('gpt-5.3-codex', {
+				reasoningEffort: 'xhigh',
+			});
+
+			expect(none.effort).toBe('low');
+			expect(xhigh.effort).toBe('xhigh');
+		});
+
 			it('should respect custom summary setting', () => {
 				const detailedConfig = { reasoningSummary: 'detailed' as const };
 				const detailedReasoning = getReasoningConfig('gpt-5-codex', detailedConfig);

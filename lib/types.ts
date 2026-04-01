@@ -169,6 +169,8 @@ export interface CacheMetadata {
 	tag: string;
 	lastChecked: number;
 	url: string;
+	source?: "models-json" | "prompt-file";
+	modelSlug?: string;
 }
 
 /**

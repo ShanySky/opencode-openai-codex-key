@@ -1,9 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { getModelFamily } from "../lib/prompts/codex.js";
+import { extractBaseInstructions, getModelFamily } from "../lib/prompts/codex.js";
 
 describe("Codex Module", () => {
 	describe("getModelFamily", () => {
 		describe("GPT-5.2 Codex family", () => {
+			it("should route gpt-5.3-codex to gpt-5.2-codex family", () => {
+				expect(getModelFamily("gpt-5.3-codex")).toBe("gpt-5.2-codex");
+			});
+
 			it("should return gpt-5.2-codex for gpt-5.2-codex", () => {
 				expect(getModelFamily("gpt-5.2-codex")).toBe("gpt-5.2-codex");
 			});
@@ -84,6 +88,10 @@ describe("Codex Module", () => {
 		});
 
 		describe("GPT-5.2 general family", () => {
+			it("should route gpt-5.4 to gpt-5.2 family", () => {
+				expect(getModelFamily("gpt-5.4")).toBe("gpt-5.2");
+			});
+
 			it("should return gpt-5.2 for gpt-5.2", () => {
 				expect(getModelFamily("gpt-5.2")).toBe("gpt-5.2");
 			});
@@ -108,6 +116,37 @@ describe("Codex Module", () => {
 				// Model contains both "codex" and potential gpt-5.1
 				expect(getModelFamily("gpt-5.1-codex")).toBe("codex");
 			});
+		});
+	});
+
+	describe("extractBaseInstructions", () => {
+		it("should extract gpt-5.4 base instructions from models payload", () => {
+			const payload = JSON.stringify({
+				models: [
+					{ slug: "gpt-5.4", base_instructions: "gpt-5.4 prompt" },
+				],
+			});
+
+			expect(extractBaseInstructions(payload, "gpt-5.4")).toBe("gpt-5.4 prompt");
+		});
+
+		it("should extract gpt-5.3-codex base instructions for variant names", () => {
+			const payload = JSON.stringify({
+				models: [
+					{ slug: "gpt-5.3-codex", base_instructions: "gpt-5.3-codex prompt" },
+				],
+			});
+
+			expect(extractBaseInstructions(payload, "gpt-5.3-codex-xhigh")).toBe(
+				"gpt-5.3-codex prompt",
+			);
+		});
+
+		it("should return null when base instructions are unavailable", () => {
+			const payload = JSON.stringify({ models: [{ slug: "gpt-5.4" }] });
+
+			expect(extractBaseInstructions(payload, "gpt-5.4")).toBeNull();
+			expect(extractBaseInstructions("{}", "gpt-5.4")).toBeNull();
 		});
 	});
 });

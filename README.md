@@ -14,7 +14,7 @@ English | [简体中文](./README.zh.md)
 - ✅ **Simple API Key Authentication** - No OAuth flow required
 - ✅ **Custom baseURL** - Configure your own API endpoint
 - ✅ **Full Compatibility** - Uses Codex Backend API format
-- ✅ **All Model Support** - GPT 5.1/5.2 Codex all variants
+- ✅ **All Model Support** - GPT 5.1/5.2 plus GPT 5.3 Codex and GPT 5.4 variants
 - ✅ **Prompt Caching** - Reuse responses across requests
 - ✅ **Complete Tool Support** - write, edit, bash, grep, glob, etc.
 - ✅ **CODEX_MODE** - Codex-OpenCode bridge prompts (enabled by default)
@@ -100,7 +100,7 @@ For OpenCode version 1.0.140 and later:
 
 This configuration uses `variants` for a cleaner, more maintainable setup. Key features:
 - Uses `variants` to define model variations (low/medium/high/xhigh)
-- Supports all GPT 5.1/5.2 Codex models
+- Supports GPT 5.1/5.2 plus GPT 5.3 Codex and GPT 5.4 models
 - Includes proper reasoning effort and summary settings
 
 **Usage with modern config:**
@@ -177,6 +177,8 @@ Logs are saved to: `~/.opencode/logs/codex-plugin/`
 
 ## 📦 Supported Models
 
+- **gpt-5.4** (none/low/medium/high/xhigh)
+- **gpt-5.3-codex** (low/medium/high/xhigh)
 - **gpt-5.2** (none/low/medium/high/xhigh)
 - **gpt-5.2-codex** (low/medium/high/xhigh)
 - **gpt-5.1-codex-max** (low/medium/high/xhigh)

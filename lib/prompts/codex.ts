@@ -8,6 +8,7 @@ const GITHUB_API_RELEASES =
 	"https://api.github.com/repos/openai/codex/releases/latest";
 const GITHUB_HTML_RELEASES =
 	"https://github.com/openai/codex/releases/latest";
+const GITHUB_MODELS_PATH = "codex-rs/core/models.json";
 const CACHE_DIR = join(homedir(), ".opencode", "cache");
 
 const __filename = fileURLToPath(import.meta.url);
@@ -47,6 +48,54 @@ const CACHE_FILES: Record<ModelFamily, string> = {
 	"gpt-5.1": "gpt-5.1-instructions.md",
 };
 
+const MODEL_CACHE_FILES: Record<string, string> = {
+	"gpt-5.4": "gpt-5.4-instructions.md",
+	"gpt-5.3-codex": "gpt-5.3-codex-instructions.md",
+};
+
+interface CodexModelDefinition {
+	slug?: string;
+	base_instructions?: string;
+	[key: string]: unknown;
+}
+
+interface CodexModelsManifest {
+	models?: CodexModelDefinition[];
+	[key: string]: unknown;
+}
+
+function getModelInstructionsSlug(normalizedModel: string): string | null {
+	if (normalizedModel.includes("gpt-5.3-codex") || normalizedModel.includes("gpt 5.3 codex")) {
+		return "gpt-5.3-codex";
+	}
+	if (normalizedModel.includes("gpt-5.4") || normalizedModel.includes("gpt 5.4")) {
+		return "gpt-5.4";
+	}
+	return null;
+}
+
+export function extractBaseInstructions(
+	modelsPayload: string,
+	normalizedModel: string,
+): string | null {
+	const targetSlug = getModelInstructionsSlug(normalizedModel);
+	if (!targetSlug) {
+		return null;
+	}
+
+	try {
+		const parsed = JSON.parse(modelsPayload) as CodexModelsManifest;
+		const model = parsed.models?.find((entry) => entry.slug === targetSlug);
+		if (typeof model?.base_instructions === "string" && model.base_instructions.trim()) {
+			return model.base_instructions;
+		}
+	} catch {
+		return null;
+	}
+
+	return null;
+}
+
 /**
  * Determine the model family based on the normalized model name
  * @param normalizedModel - The normalized model name (e.g., "gpt-5.2-codex", "gpt-5.1-codex-max", "gpt-5.1-codex", "gpt-5.1")
@@ -54,6 +103,12 @@ const CACHE_FILES: Record<ModelFamily, string> = {
  */
 export function getModelFamily(normalizedModel: string): ModelFamily {
 	// Order matters - check more specific patterns first
+	if (
+		normalizedModel.includes("gpt-5.3-codex") ||
+		normalizedModel.includes("gpt 5.3 codex")
+	) {
+		return "gpt-5.2-codex";
+	}
 	if (
 		normalizedModel.includes("gpt-5.2-codex") ||
 		normalizedModel.includes("gpt 5.2 codex")
@@ -69,10 +124,35 @@ export function getModelFamily(normalizedModel: string): ModelFamily {
 	) {
 		return "codex";
 	}
+	if (normalizedModel.includes("gpt-5.4") || normalizedModel.includes("gpt 5.4")) {
+		return "gpt-5.2";
+	}
 	if (normalizedModel.includes("gpt-5.2")) {
 		return "gpt-5.2";
 	}
 	return "gpt-5.1";
+}
+
+function getInstructionCacheFile(normalizedModel: string, modelFamily: ModelFamily): string {
+	const modelSlug = getModelInstructionsSlug(normalizedModel);
+	if (modelSlug) {
+		return MODEL_CACHE_FILES[modelSlug] ?? `${modelSlug}-instructions.md`;
+	}
+	return CACHE_FILES[modelFamily];
+}
+
+function writeInstructionsCache(
+	cacheFile: string,
+	cacheMetaFile: string,
+	instructions: string,
+	metadata: CacheMetadata,
+): void {
+	if (!existsSync(CACHE_DIR)) {
+		mkdirSync(CACHE_DIR, { recursive: true });
+	}
+
+	writeFileSync(cacheFile, instructions, "utf8");
+	writeFileSync(cacheMetaFile, JSON.stringify(metadata), "utf8");
 }
 
 /**
@@ -131,10 +211,14 @@ export async function getCodexInstructions(
 ): Promise<string> {
 	const modelFamily = getModelFamily(normalizedModel);
 	const promptFile = PROMPT_FILES[modelFamily];
-	const cacheFile = join(CACHE_DIR, CACHE_FILES[modelFamily]);
+	const modelInstructionsSlug = getModelInstructionsSlug(normalizedModel);
+	const cacheFile = join(
+		CACHE_DIR,
+		getInstructionCacheFile(normalizedModel, modelFamily),
+	);
 	const cacheMetaFile = join(
 		CACHE_DIR,
-		`${CACHE_FILES[modelFamily].replace(".md", "-meta.json")}`,
+		`${getInstructionCacheFile(normalizedModel, modelFamily).replace(".md", "-meta.json")}`,
 	);
 
 	try {
@@ -142,6 +226,7 @@ export async function getCodexInstructions(
 		let cachedETag: string | null = null;
 		let cachedTag: string | null = null;
 		let cachedTimestamp: number | null = null;
+		let cachedUrl: string | null = null;
 
 		if (existsSync(cacheMetaFile)) {
 			const metadata = JSON.parse(
@@ -150,6 +235,7 @@ export async function getCodexInstructions(
 			cachedETag = metadata.etag;
 			cachedTag = metadata.tag;
 			cachedTimestamp = metadata.lastChecked;
+			cachedUrl = metadata.url;
 		}
 
 		// Rate limit protection: If cache is less than 15 minutes old, use it
@@ -165,15 +251,51 @@ export async function getCodexInstructions(
 		// Get the latest release tag (only if cache is stale or missing)
 		const latestTag = await getLatestReleaseTag();
 		const CODEX_INSTRUCTIONS_URL = `https://raw.githubusercontent.com/openai/codex/${latestTag}/codex-rs/core/${promptFile}`;
+		const MODELS_JSON_URL = `https://raw.githubusercontent.com/openai/codex/${latestTag}/${GITHUB_MODELS_PATH}`;
 
 		// If tag changed, we need to fetch new instructions
 		if (cachedTag !== latestTag) {
 			cachedETag = null; // Force re-fetch
 		}
 
+		if (modelInstructionsSlug) {
+			const modelHeaders: Record<string, string> = {};
+			if (cachedETag && cachedUrl === MODELS_JSON_URL) {
+				modelHeaders["If-None-Match"] = cachedETag;
+			}
+
+			const modelResponse = await fetch(MODELS_JSON_URL, { headers: modelHeaders });
+			if (modelResponse.status === 304 && existsSync(cacheFile)) {
+				return readFileSync(cacheFile, "utf8");
+			}
+
+			if (modelResponse.ok) {
+				const modelsPayload = await modelResponse.text();
+				const instructions = extractBaseInstructions(modelsPayload, normalizedModel);
+				if (instructions) {
+					writeInstructionsCache(
+						cacheFile,
+						cacheMetaFile,
+						instructions,
+						{
+							etag: modelResponse.headers.get("etag"),
+							tag: latestTag,
+							lastChecked: Date.now(),
+							url: MODELS_JSON_URL,
+							source: "models-json",
+							modelSlug: modelInstructionsSlug,
+						} satisfies CacheMetadata,
+					);
+					return instructions;
+				}
+			}
+
+			cachedETag = null;
+		}
+
 		// Make conditional request with If-None-Match header
 		const headers: Record<string, string> = {};
-		if (cachedETag) {
+		if (cachedETag && cachedUrl === CODEX_INSTRUCTIONS_URL) {
 			headers["If-None-Match"] = cachedETag;
 		}
 
@@ -190,24 +312,18 @@ export async function getCodexInstructions(
 		// 200 OK - new content or first fetch
 		if (response.ok) {
 			const instructions = await response.text();
-			const newETag = response.headers.get("etag");
 
-			// Create cache directory if it doesn't exist
-			if (!existsSync(CACHE_DIR)) {
-				mkdirSync(CACHE_DIR, { recursive: true });
-			}
-
-			// Cache the instructions with ETag and tag (verbatim from GitHub)
-			writeFileSync(cacheFile, instructions, "utf8");
-			writeFileSync(
+			writeInstructionsCache(
+				cacheFile,
 				cacheMetaFile,
-				JSON.stringify({
-					etag: newETag,
+				instructions,
+				{
+					etag: response.headers.get("etag"),
 					tag: latestTag,
 					lastChecked: Date.now(),
 					url: CODEX_INSTRUCTIONS_URL,
-				} satisfies CacheMetadata),
-				"utf8",
+					source: "prompt-file",
+				} satisfies CacheMetadata,
 			);
 
 			return instructions;
