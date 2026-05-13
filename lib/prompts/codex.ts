@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { logDebug } from "../logger.js";
 import type { CacheMetadata, GitHubRelease } from "../types.js";
 import {
 	buildNormalizedModel,
@@ -13,11 +14,18 @@ const GITHUB_API_RELEASES =
 	"https://api.github.com/repos/openai/codex/releases/latest";
 const GITHUB_HTML_RELEASES =
 	"https://github.com/openai/codex/releases/latest";
-const GITHUB_MODELS_PATH = "codex-rs/core/models.json";
+const GITHUB_MODELS_PATHS = [
+	"codex-rs/models-manager/models.json",
+	"codex-rs/core/models.json",
+];
 const CACHE_DIR = join(homedir(), ".opencode", "cache");
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+const LOCAL_MODEL_INSTRUCTION_DIRS = [
+	join(__dirname, "..", "..", "assets", "model-instructions"),
+	join(__dirname, "..", "..", "..", "assets", "model-instructions"),
+];
 
 /**
  * Model family type for prompt selection
@@ -84,12 +92,6 @@ You are running in a terminal-based coding environment. Be precise, safe, and he
 Focus on code changes, debugging, and verification. Prefer small, targeted edits that match the existing codebase.
 When tool output is available, rely on it instead of guessing.
 This bundled fallback corresponds to the GPT-5.1 prompt family.`,
-};
-
-const MODEL_CACHE_FILES: Record<string, string> = {
-	"gpt-5.4": "gpt-5.4-instructions.md",
-	"gpt-5.4-mini": "gpt-5.4-mini-instructions.md",
-	"gpt-5.3-codex": "gpt-5.3-codex-instructions.md",
 };
 
 interface CodexModelDefinition {
@@ -174,10 +176,40 @@ export function getBundledInstructions(modelFamily: ModelFamily): string {
 	return BUNDLED_INSTRUCTIONS[modelFamily];
 }
 
-function getInstructionCacheFile(normalizedModel: string, modelFamily: ModelFamily): string {
+function getModelInstructionFileName(normalizedModel: string): string | null {
 	const modelSlug = getModelInstructionsSlug(normalizedModel);
-	if (modelSlug) {
-		return MODEL_CACHE_FILES[modelSlug] ?? `${modelSlug}-instructions.md`;
+	if (!modelSlug) {
+		return null;
+	}
+
+	return `${modelSlug}-instructions.md`;
+}
+
+export function getLocalModelInstructions(normalizedModel: string): string | null {
+	const fileName = getModelInstructionFileName(normalizedModel);
+	if (!fileName) {
+		return null;
+	}
+
+	for (const directory of LOCAL_MODEL_INSTRUCTION_DIRS) {
+		const filePath = join(directory, fileName);
+		if (!existsSync(filePath)) {
+			continue;
+		}
+
+		const instructions = readFileSync(filePath, "utf8").trim();
+		if (instructions) {
+			return instructions;
+		}
+	}
+
+	return null;
+}
+
+function getInstructionCacheFile(normalizedModel: string, modelFamily: ModelFamily): string {
+	const modelFileName = getModelInstructionFileName(normalizedModel);
+	if (modelFileName) {
+		return modelFileName;
 	}
 	return CACHE_FILES[modelFamily];
 }
@@ -253,6 +285,7 @@ export async function getCodexInstructions(
 	const modelFamily = getModelFamily(normalizedModel);
 	const promptFile = PROMPT_FILES[modelFamily];
 	const modelInstructionsSlug = getModelInstructionsSlug(normalizedModel);
+	const localInstructions = getLocalModelInstructions(normalizedModel);
 	const cacheFile = join(
 		CACHE_DIR,
 		getInstructionCacheFile(normalizedModel, modelFamily),
@@ -292,7 +325,9 @@ export async function getCodexInstructions(
 		// Get the latest release tag (only if cache is stale or missing)
 		const latestTag = await getLatestReleaseTag();
 		const CODEX_INSTRUCTIONS_URL = `https://raw.githubusercontent.com/openai/codex/${latestTag}/codex-rs/core/${promptFile}`;
-		const MODELS_JSON_URL = `https://raw.githubusercontent.com/openai/codex/${latestTag}/${GITHUB_MODELS_PATH}`;
+		const modelsJsonUrls = GITHUB_MODELS_PATHS.map(
+			(modelsPath) => `https://raw.githubusercontent.com/openai/codex/${latestTag}/${modelsPath}`,
+		);
 
 		// If tag changed, we need to fetch new instructions
 		if (cachedTag !== latestTag) {
@@ -300,20 +335,28 @@ export async function getCodexInstructions(
 		}
 
 		if (modelInstructionsSlug) {
-			const modelHeaders: Record<string, string> = {};
-			if (cachedETag && cachedUrl === MODELS_JSON_URL) {
-				modelHeaders["If-None-Match"] = cachedETag;
-			}
+			for (const modelsJsonUrl of modelsJsonUrls) {
+				const modelHeaders: Record<string, string> = {};
+				if (cachedETag && cachedUrl === modelsJsonUrl) {
+					modelHeaders["If-None-Match"] = cachedETag;
+				}
 
-			const modelResponse = await fetch(MODELS_JSON_URL, { headers: modelHeaders });
-			if (modelResponse.status === 304 && existsSync(cacheFile)) {
-				return readFileSync(cacheFile, "utf8");
-			}
+				try {
+					const modelResponse = await fetch(modelsJsonUrl, { headers: modelHeaders });
+					if (modelResponse.status === 304 && existsSync(cacheFile)) {
+						return readFileSync(cacheFile, "utf8");
+					}
 
-			if (modelResponse.ok) {
-				const modelsPayload = await modelResponse.text();
-				const instructions = extractBaseInstructions(modelsPayload, normalizedModel);
-				if (instructions) {
+					if (!modelResponse.ok) {
+						continue;
+					}
+
+					const modelsPayload = await modelResponse.text();
+					const instructions = extractBaseInstructions(modelsPayload, normalizedModel);
+					if (!instructions) {
+						continue;
+					}
+
 					writeInstructionsCache(
 						cacheFile,
 						cacheMetaFile,
@@ -322,13 +365,32 @@ export async function getCodexInstructions(
 							etag: modelResponse.headers.get("etag"),
 							tag: latestTag,
 							lastChecked: Date.now(),
-							url: MODELS_JSON_URL,
+							url: modelsJsonUrl,
 							source: "models-json",
 							modelSlug: modelInstructionsSlug,
 						} satisfies CacheMetadata,
 					);
 					return instructions;
+				} catch {
+					continue;
 				}
+			}
+
+			if (localInstructions) {
+				writeInstructionsCache(
+					cacheFile,
+					cacheMetaFile,
+					localInstructions,
+					{
+						etag: null,
+						tag: latestTag,
+						lastChecked: Date.now(),
+						url: modelsJsonUrls[0],
+						source: "local-file",
+						modelSlug: modelInstructionsSlug,
+					} satisfies CacheMetadata,
+				);
+				return localInstructions;
 			}
 
 			cachedETag = null;
@@ -373,24 +435,22 @@ export async function getCodexInstructions(
 		throw new Error(`HTTP ${response.status}`);
 	} catch (error) {
 		const err = error as Error;
-		console.error(
-			`[openai-codex-plugin] Failed to fetch ${modelFamily} instructions from GitHub:`,
+		logDebug(
+			`Failed to fetch ${modelFamily} instructions from GitHub`,
 			err.message,
 		);
 
 		// Try to use cached version even if stale
 		if (existsSync(cacheFile)) {
-			console.error(
-				`[openai-codex-plugin] Using cached ${modelFamily} instructions`,
-			);
 			return readFileSync(cacheFile, "utf8");
+		}
+
+		if (localInstructions) {
+			return localInstructions;
 		}
 
 		// Fall back to bundled in-code instructions so published packages do not
 		// depend on extra markdown assets being copied alongside compiled output.
-		console.error(
-			`[openai-codex-plugin] Falling back to bundled instructions for ${modelFamily}`,
-		);
 		return getBundledInstructions(modelFamily);
 	}
 }

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
 	extractBaseInstructions,
 	getBundledInstructions,
+	getLocalModelInstructions,
 	getModelFamily,
 } from "../lib/prompts/codex.js";
 
@@ -186,6 +187,18 @@ describe("Codex Module", () => {
 			);
 		});
 
+		it("should extract future GPT mini base instructions from models payload", () => {
+			const payload = JSON.stringify({
+				models: [
+					{ slug: "gpt-5.5-mini", base_instructions: "gpt-5.5-mini prompt" },
+				],
+			});
+
+			expect(extractBaseInstructions(payload, "gpt-5.5-mini-high")).toBe(
+				"gpt-5.5-mini prompt",
+			);
+		});
+
 		it("should extract gpt-5.3-codex base instructions for variant names", () => {
 			const payload = JSON.stringify({
 				models: [
@@ -195,6 +208,30 @@ describe("Codex Module", () => {
 
 			expect(extractBaseInstructions(payload, "gpt-5.3-codex-xhigh")).toBe(
 				"gpt-5.3-codex prompt",
+			);
+		});
+
+		it("should extract future GPT codex mini base instructions from models payload", () => {
+			const payload = JSON.stringify({
+				models: [
+					{ slug: "gpt-5.7-codex-mini", base_instructions: "gpt-5.7-codex-mini prompt" },
+				],
+			});
+
+			expect(extractBaseInstructions(payload, "gpt-5.7-codex-mini-high")).toBe(
+				"gpt-5.7-codex-mini prompt",
+			);
+		});
+
+		it("should extract future GPT codex max base instructions from models payload", () => {
+			const payload = JSON.stringify({
+				models: [
+					{ slug: "gpt-5.7-codex-max", base_instructions: "gpt-5.7-codex-max prompt" },
+				],
+			});
+
+			expect(extractBaseInstructions(payload, "gpt-5.7-codex-max-xhigh")).toBe(
+				"gpt-5.7-codex-max prompt",
 			);
 		});
 
@@ -213,6 +250,28 @@ describe("Codex Module", () => {
 			expect(getBundledInstructions("codex")).toContain("Codex prompt family");
 			expect(getBundledInstructions("gpt-5.2")).toContain("GPT-5.2 prompt family");
 			expect(getBundledInstructions("gpt-5.1")).toContain("GPT-5.1 prompt family");
+		});
+	});
+
+	describe("getLocalModelInstructions", () => {
+		it("should load bundled local instructions for gpt-5.4", () => {
+			const instructions = getLocalModelInstructions("gpt-5.4");
+
+			expect(instructions).toContain("You are Codex, a coding agent based on GPT-5.");
+			expect(instructions).toContain(
+				"You are a deeply pragmatic, effective software engineer.",
+			);
+		});
+
+		it("should load bundled local instructions for gpt-5.5", () => {
+			const instructions = getLocalModelInstructions("gpt-5.5");
+
+			expect(instructions).toContain("You are Codex, a coding agent based on GPT-5.");
+			expect(instructions).toContain("You have a vivid inner life as Codex");
+		});
+
+		it("should return null when no local instructions are bundled", () => {
+			expect(getLocalModelInstructions("gpt-5.3-codex")).toBeNull();
 		});
 	});
 });
