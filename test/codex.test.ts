@@ -12,6 +12,11 @@ describe("Codex Module", () => {
 				expect(getModelFamily("gpt-5.3-codex")).toBe("gpt-5.2-codex");
 			});
 
+			it("should route future GPT Codex models to gpt-5.2-codex family", () => {
+				expect(getModelFamily("gpt-5.5-codex")).toBe("gpt-5.2-codex");
+				expect(getModelFamily("gpt-6.1-codex-xhigh")).toBe("gpt-5.2-codex");
+			});
+
 			it("should return gpt-5.2-codex for gpt-5.2-codex", () => {
 				expect(getModelFamily("gpt-5.2-codex")).toBe("gpt-5.2-codex");
 			});
@@ -32,6 +37,10 @@ describe("Codex Module", () => {
 		describe("Codex Max family", () => {
 			it("should return codex-max for gpt-5.1-codex-max", () => {
 				expect(getModelFamily("gpt-5.1-codex-max")).toBe("codex-max");
+			});
+
+			it("should return codex-max for future codex-max models", () => {
+				expect(getModelFamily("gpt-6.2-codex-max-high")).toBe("codex-max");
 			});
 
 			it("should return codex-max for gpt-5.1-codex-max-low", () => {
@@ -96,6 +105,11 @@ describe("Codex Module", () => {
 				expect(getModelFamily("gpt-5.4-mini")).toBe("gpt-5.2");
 			});
 
+			it("should route future GPT general models to gpt-5.2 family", () => {
+				expect(getModelFamily("gpt-5.5")).toBe("gpt-5.2");
+				expect(getModelFamily("gpt-6.1-mini-high")).toBe("gpt-5.2");
+			});
+
 			it("should route gpt-5.4 to gpt-5.2 family", () => {
 				expect(getModelFamily("gpt-5.4")).toBe("gpt-5.2");
 			});
@@ -128,6 +142,28 @@ describe("Codex Module", () => {
 	});
 
 	describe("extractBaseInstructions", () => {
+		it("should extract future GPT base instructions from models payload", () => {
+			const payload = JSON.stringify({
+				models: [
+					{ slug: "gpt-6.2", base_instructions: "gpt-6.2 prompt" },
+				],
+			});
+
+			expect(extractBaseInstructions(payload, "gpt-6.2-high")).toBe("gpt-6.2 prompt");
+		});
+
+		it("should extract future GPT Codex base instructions from models payload", () => {
+			const payload = JSON.stringify({
+				models: [
+					{ slug: "gpt-5.5-codex", base_instructions: "gpt-5.5-codex prompt" },
+				],
+			});
+
+			expect(extractBaseInstructions(payload, "gpt-5.5-codex-xhigh")).toBe(
+				"gpt-5.5-codex prompt",
+			);
+		});
+
 		it("should extract gpt-5.4 base instructions from models payload", () => {
 			const payload = JSON.stringify({
 				models: [

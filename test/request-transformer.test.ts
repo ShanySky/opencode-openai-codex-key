@@ -45,7 +45,25 @@ describe('Request Transformer Module', () => {
 		});
 
 		// Codex CLI preset name tests - legacy gpt-5 models now map to gpt-5.1
-			describe('Codex CLI preset names', () => {
+		describe('Codex CLI preset names', () => {
+			it('should normalize future GPT general models without code changes', async () => {
+				expect(normalizeModel('gpt-5.5')).toBe('gpt-5.5');
+				expect(normalizeModel('gpt-5.6-high')).toBe('gpt-5.6');
+				expect(normalizeModel('openai/gpt-6.2-xhigh')).toBe('gpt-6.2');
+			});
+
+			it('should normalize future GPT Codex models without code changes', async () => {
+				expect(normalizeModel('gpt-5.5-codex')).toBe('gpt-5.5-codex');
+				expect(normalizeModel('gpt-5.7-codex-high')).toBe('gpt-5.7-codex');
+				expect(normalizeModel('openai/gpt-6.1-codex-xhigh')).toBe('gpt-6.1-codex');
+			});
+
+			it('should normalize future GPT Codex Max and Mini models without code changes', async () => {
+				expect(normalizeModel('gpt-5.5-codex-max-high')).toBe('gpt-5.5-codex-max');
+				expect(normalizeModel('gpt-6.1-codex-mini-high')).toBe('gpt-6.1-codex-mini');
+				expect(normalizeModel('gpt-6.2-mini-high')).toBe('gpt-6.2-mini');
+			});
+
 			it('should normalize gpt-5.3-codex presets', async () => {
 				expect(normalizeModel('gpt-5.3-codex')).toBe('gpt-5.3-codex');
 				expect(normalizeModel('gpt-5.3-codex-high')).toBe('gpt-5.3-codex');
@@ -1008,6 +1026,20 @@ describe('Request Transformer Module', () => {
 			expect(result.reasoning?.effort).toBe('none');
 		});
 
+		it('should preserve none for future GPT general models', async () => {
+			const body: RequestBody = {
+				model: 'gpt-6.1-none',
+				input: [],
+			};
+			const userConfig: UserConfig = {
+				global: { reasoningEffort: 'none' },
+				models: {},
+			};
+			const result = await transformRequestBody(body, codexInstructions, userConfig);
+			expect(result.model).toBe('gpt-6.1');
+			expect(result.reasoning?.effort).toBe('none');
+		});
+
 		it('should upgrade none to low for GPT-5.2-codex (codex does not support none)', async () => {
 			const body: RequestBody = {
 				model: 'gpt-5.2-codex',
@@ -1020,6 +1052,25 @@ describe('Request Transformer Module', () => {
 			const result = await transformRequestBody(body, codexInstructions, userConfig);
 			expect(result.model).toBe('gpt-5.2-codex');
 			expect(result.reasoning?.effort).toBe('low');
+		});
+
+		it('should preserve xhigh for future GPT Codex models', async () => {
+			const body: RequestBody = {
+				model: 'gpt-5.5-codex-xhigh',
+				input: [],
+			};
+			const userConfig: UserConfig = {
+				global: { reasoningSummary: 'auto' },
+				models: {
+					'gpt-5.5-codex-xhigh': {
+						options: { reasoningEffort: 'xhigh', reasoningSummary: 'detailed' },
+					},
+				},
+			};
+			const result = await transformRequestBody(body, codexInstructions, userConfig);
+			expect(result.model).toBe('gpt-5.5-codex');
+			expect(result.reasoning?.effort).toBe('xhigh');
+			expect(result.reasoning?.summary).toBe('detailed');
 		});
 
 		it('should normalize minimal to low for gpt-5.2-codex', async () => {

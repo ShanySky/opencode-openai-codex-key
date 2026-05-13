@@ -3,6 +3,11 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { CacheMetadata, GitHubRelease } from "../types.js";
+import {
+	buildNormalizedModel,
+	isAtLeastModelVersion,
+	parseVersionedModel,
+} from "../model-utils.js";
 
 const GITHUB_API_RELEASES =
 	"https://api.github.com/repos/openai/codex/releases/latest";
@@ -99,17 +104,12 @@ interface CodexModelsManifest {
 }
 
 function getModelInstructionsSlug(normalizedModel: string): string | null {
-	if (normalizedModel.includes("gpt-5.3-codex") || normalizedModel.includes("gpt 5.3 codex")) {
-		return "gpt-5.3-codex";
-	}
+	const parsedModel = parseVersionedModel(normalizedModel);
 	if (
-		normalizedModel.includes("gpt-5.4-mini") ||
-		normalizedModel.includes("gpt 5.4 mini")
+		parsedModel &&
+		isAtLeastModelVersion(parsedModel, 5, 3)
 	) {
-		return "gpt-5.4-mini";
-	}
-	if (normalizedModel.includes("gpt-5.4") || normalizedModel.includes("gpt 5.4")) {
-		return "gpt-5.4";
+		return buildNormalizedModel(parsedModel);
 	}
 	return null;
 }
@@ -142,21 +142,16 @@ export function extractBaseInstructions(
  * @returns The model family for prompt selection
  */
 export function getModelFamily(normalizedModel: string): ModelFamily {
-	// Order matters - check more specific patterns first
-	if (
-		normalizedModel.includes("gpt-5.3-codex") ||
-		normalizedModel.includes("gpt 5.3 codex")
-	) {
-		return "gpt-5.2-codex";
-	}
-	if (
-		normalizedModel.includes("gpt-5.2-codex") ||
-		normalizedModel.includes("gpt 5.2 codex")
-	) {
-		return "gpt-5.2-codex";
-	}
-	if (normalizedModel.includes("codex-max")) {
+	const parsedModel = parseVersionedModel(normalizedModel);
+
+	if (parsedModel?.kind === "codex-max" || normalizedModel.includes("codex-max")) {
 		return "codex-max";
+	}
+	if (parsedModel?.kind === "codex" && isAtLeastModelVersion(parsedModel, 5, 2)) {
+		return "gpt-5.2-codex";
+	}
+	if (parsedModel?.kind === "codex-mini") {
+		return "codex";
 	}
 	if (
 		normalizedModel.includes("codex") ||
@@ -164,10 +159,12 @@ export function getModelFamily(normalizedModel: string): ModelFamily {
 	) {
 		return "codex";
 	}
-	if (normalizedModel.includes("gpt-5.4") || normalizedModel.includes("gpt 5.4")) {
-		return "gpt-5.2";
-	}
-	if (normalizedModel.includes("gpt-5.2")) {
+	if (
+		(parsedModel &&
+			(parsedModel.kind === "general" || parsedModel.kind === "general-mini") &&
+			isAtLeastModelVersion(parsedModel, 5, 2)) ||
+		normalizedModel.includes("gpt-5.2")
+	) {
 		return "gpt-5.2";
 	}
 	return "gpt-5.1";

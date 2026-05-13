@@ -4,6 +4,12 @@ import { CODEX_OPENCODE_BRIDGE } from "../prompts/codex-opencode-bridge.js";
 import { getOpenCodeCodexPrompt } from "../prompts/opencode-codex.js";
 import { getNormalizedModel } from "./helpers/model-map.js";
 import {
+	buildNormalizedModel,
+	isAtLeastModelVersion,
+	parseVersionedModel,
+	stripProviderPrefix,
+} from "../model-utils.js";
+import {
 	filterOpenCodeSystemPromptsWithCachedPrompt,
 	normalizeOrphanedToolOutputs,
 } from "./helpers/input-utils.js";
@@ -32,8 +38,7 @@ export {
 export function normalizeModel(model: string | undefined): string {
 	if (!model) return "gpt-5.1";
 
-	// Strip provider prefix if present (e.g., "openai/gpt-5-codex" → "gpt-5-codex")
-	const modelId = model.includes("/") ? model.split("/").pop()! : model;
+	const modelId = stripProviderPrefix(model);
 
 	// Try explicit model map first (handles all known model variants)
 	const mappedModel = getNormalizedModel(modelId);
@@ -41,90 +46,49 @@ export function normalizeModel(model: string | undefined): string {
 		return mappedModel;
 	}
 
+	const parsedModel = parseVersionedModel(modelId);
+	if (parsedModel) {
+		if (parsedModel.major < 5) {
+			return "gpt-5.1";
+		}
+
+		if (parsedModel.major === 5 && (parsedModel.minor === null || parsedModel.minor === 0)) {
+			if (parsedModel.kind === "codex-max") {
+				return "gpt-5.1-codex-max";
+			}
+			if (parsedModel.kind === "codex-mini") {
+				return "gpt-5.1-codex-mini";
+			}
+			if (parsedModel.kind === "codex") {
+				return "gpt-5.1-codex";
+			}
+
+			return "gpt-5.1";
+		}
+
+		return buildNormalizedModel(parsedModel);
+	}
+
 	// Fallback: Pattern-based matching for unknown/custom model names
 	// This preserves backwards compatibility with old verbose names
 	// like "GPT 5 Codex Low (ChatGPT Subscription)"
 	const normalized = modelId.toLowerCase();
 
-	// Priority order for pattern matching (most specific first):
-	// 1. GPT-5.3 Codex
-	if (
-		normalized.includes("gpt-5.3-codex") ||
-		normalized.includes("gpt 5.3 codex")
-	) {
-		return "gpt-5.3-codex";
-	}
-
-	// 2. GPT-5.4 Mini
-	if (
-		normalized.includes("gpt-5.4-mini") ||
-		normalized.includes("gpt 5.4 mini")
-	) {
-		return "gpt-5.4-mini";
-	}
-
-	// 3. GPT-5.4 (general purpose)
-	if (normalized.includes("gpt-5.4") || normalized.includes("gpt 5.4")) {
-		return "gpt-5.4";
-	}
-
-	// 4. GPT-5.2 Codex
-	if (
-		normalized.includes("gpt-5.2-codex") ||
-		normalized.includes("gpt 5.2 codex")
-	) {
-		return "gpt-5.2-codex";
-	}
-
-	// 5. GPT-5.2 (general purpose)
-	if (normalized.includes("gpt-5.2") || normalized.includes("gpt 5.2")) {
-		return "gpt-5.2";
-	}
-
-	// 5. GPT-5.1 Codex Max
-	if (
-		normalized.includes("gpt-5.1-codex-max") ||
-		normalized.includes("gpt 5.1 codex max")
-	) {
-		return "gpt-5.1-codex-max";
-	}
-
-	// 6. GPT-5.1 Codex Mini
-	if (
-		normalized.includes("gpt-5.1-codex-mini") ||
-		normalized.includes("gpt 5.1 codex mini")
-	) {
-		return "gpt-5.1-codex-mini";
-	}
-
-	// 7. Legacy Codex Mini
+	// Legacy Codex Mini
 	if (
 		normalized.includes("codex-mini-latest") ||
 		normalized.includes("gpt-5-codex-mini") ||
 		normalized.includes("gpt 5 codex mini")
 	) {
-		return "codex-mini-latest";
+		return "gpt-5.1-codex-mini";
 	}
 
-	// 8. GPT-5.1 Codex
-	if (
-		normalized.includes("gpt-5.1-codex") ||
-		normalized.includes("gpt 5.1 codex")
-	) {
-		return "gpt-5.1-codex";
-	}
-
-	// 9. GPT-5.1 (general-purpose)
-	if (normalized.includes("gpt-5.1") || normalized.includes("gpt 5.1")) {
-		return "gpt-5.1";
-	}
-
-	// 10. GPT-5 Codex family (any variant with "codex")
+	// GPT-5 Codex family (any variant with "codex")
 	if (normalized.includes("codex")) {
 		return "gpt-5.1-codex";
 	}
 
-	// 11. GPT-5 family (any variant) - default to 5.1 as 5 is being phased out
+	// GPT-5 family (any variant) - default to 5.1 as 5 is being phased out
 	if (normalized.includes("gpt-5") || normalized.includes("gpt 5")) {
 		return "gpt-5.1";
 	}
@@ -215,58 +179,32 @@ export function getReasoningConfig(
 	userConfig: ConfigOptions = {},
 ): ReasoningConfig {
 	const normalizedName = modelName?.toLowerCase() ?? "";
-
-	const isGpt53Codex =
-		normalizedName.includes("gpt-5.3-codex") ||
-		normalizedName.includes("gpt 5.3 codex");
-
-	const isGpt54Mini =
-		normalizedName.includes("gpt-5.4-mini") ||
-		normalizedName.includes("gpt 5.4 mini");
-
-	const isGpt54General =
-		(normalizedName.includes("gpt-5.4") || normalizedName.includes("gpt 5.4")) &&
-		!isGpt54Mini &&
-		!isGpt53Codex;
-
-	// GPT-5.2 Codex is the newest codex model (supports xhigh, but not "none")
-	const isGpt52Codex =
-		normalizedName.includes("gpt-5.2-codex") ||
-		normalizedName.includes("gpt 5.2 codex");
-
-	// GPT-5.2 general purpose (not codex variant)
-	const isGpt52General =
-		(normalizedName.includes("gpt-5.2") || normalizedName.includes("gpt 5.2")) &&
-		!isGpt52Codex;
+	const parsedModel = parseVersionedModel(modelName);
 	const isCodexMax =
+		parsedModel?.kind === "codex-max" ||
 		normalizedName.includes("codex-max") ||
 		normalizedName.includes("codex max");
 	const isCodexMini =
+		parsedModel?.kind === "codex-mini" ||
 		normalizedName.includes("codex-mini") ||
 		normalizedName.includes("codex mini") ||
 		normalizedName.includes("codex_mini") ||
 		normalizedName.includes("codex-mini-latest");
-	const isCodex = normalizedName.includes("codex") && !isCodexMini;
+	const isCodex =
+		(parsedModel?.kind === "codex" && !isCodexMini && !isCodexMax) ||
+		(normalizedName.includes("codex") && !isCodexMini && !isCodexMax);
+	const isGeneralModel =
+		parsedModel?.kind === "general" || parsedModel?.kind === "general-mini";
 	const isLightweight =
 		!isCodexMini &&
 		(normalizedName.includes("nano") ||
 			normalizedName.includes("mini"));
 
-	// GPT-5.1 general purpose (not codex variants) - supports "none" per OpenAI API docs
-	const isGpt51General =
-		(normalizedName.includes("gpt-5.1") || normalizedName.includes("gpt 5.1")) &&
-		!isCodex &&
-		!isCodexMax &&
-		!isCodexMini;
-
 	// GPT 5.2, GPT 5.2 Codex, and Codex Max support xhigh reasoning
 	const supportsXhigh =
-		isGpt54Mini ||
-		isGpt54General ||
-		isGpt53Codex ||
-		isGpt52General ||
-		isGpt52Codex ||
-		isCodexMax;
+		isCodexMax ||
+		(isGeneralModel && isAtLeastModelVersion(parsedModel, 5, 2)) ||
+		(parsedModel?.kind === "codex" && isAtLeastModelVersion(parsedModel, 5, 2));
 
 	// GPT 5.1 general and GPT 5.2 general support "none" reasoning per:
 	// - OpenAI API docs: "gpt-5.1 defaults to none, supports: none, low, medium, high"
@@ -274,7 +212,12 @@ export function getReasoningConfig(
 	// - Codex CLI: docs/config.md lists "none" as valid for model_reasoning_effort
 	// - gpt-5.2 (being newer) also supports: none, low, medium, high, xhigh
 	// - Codex models (including GPT-5.2 Codex) do NOT support "none"
-	const supportsNone = isGpt54Mini || isGpt54General || isGpt52General || isGpt51General;
+	const supportsNone =
+		isGeneralModel &&
+		isAtLeastModelVersion(parsedModel, 5, 1) &&
+		!isCodex &&
+		!isCodexMax &&
+		!isCodexMini;
 
 	// Default based on model type (Codex CLI defaults)
 	// Note: OpenAI docs say gpt-5.1 defaults to "none", but we default to "medium"

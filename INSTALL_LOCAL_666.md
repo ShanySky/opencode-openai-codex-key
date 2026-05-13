@@ -23,6 +23,28 @@ OpenCode 官方文档对"本地插件目录自动加载"的说法是：
 
 ## 你会拿到什么
 
+先把两个容易混的词说清楚：
+
+- **构建**：把 TypeScript 编译成可运行的 JavaScript 产物，命令是 `npm run build`
+- **打包**：把这个插件整理成一个 npm 安装包 `.tgz` 文件，命令是 `npm pack`
+
+大白话就是：
+
+- 只执行 `npm run build`，你会看到 `dist/`，**不会**看到 `.tgz`
+- 要拿到 `opencode-openai-codex-key-666.0.0.tgz`，还得再执行一次 `npm pack`
+
+如果你是从源码仓库自己本地出包，建议按这个顺序执行：
+
+```bash
+npm run build
+npm pack
+```
+
+执行完以后你会拿到两类东西：
+
+- 构建产物：`dist/`
+- 安装包：`opencode-openai-codex-key-666.0.0.tgz`
+
 打包完成后，仓库根目录会出现一个 npm 安装包：
 
 - `opencode-openai-codex-key-666.0.0.tgz`
